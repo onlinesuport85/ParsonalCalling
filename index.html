@@ -1,141 +1,241 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="bn">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Zego Video Conference</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dak – Video & Voice Calls</title>
+<style>
+:root{
+  --bg:#0f1b2d; --panel:#16263d; --line:#24385a; --text:#eaf1fb; --muted:#8fa3c0;
+  --accent:#1fd1a5; --accent-ink:#04382c; --danger:#ff5d6c; --video:#3d8bff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;background:var(--bg);color:var(--text);display:flex;justify-content:center}
+.app{width:100%;max-width:480px;height:100dvh;display:flex;flex-direction:column;background:var(--bg);position:relative}
+.screen{display:none;flex:1;flex-direction:column;min-height:0}
+.screen.active{display:flex}
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+/* Login */
+#login{justify-content:center;padding:32px 24px;gap:14px}
+#login h1{font-size:2.4rem;letter-spacing:-.02em}
+#login p{color:var(--muted);margin-bottom:12px;line-height:1.5}
+label{font-size:.85rem;color:var(--muted)}
+input{width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:1rem;margin-top:6px}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+button{font:inherit;cursor:pointer;border:0}
+.primary{padding:14px;border-radius:14px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:1rem;margin-top:8px}
+.primary:focus-visible,.icon-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.err{color:var(--danger);font-size:.9rem;min-height:1.2em}
 
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-        }
+/* Header */
+header{display:flex;align-items:center;gap:12px;padding:16px 18px;padding-top:calc(16px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--line)}
+.avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;flex:none}
+.me{flex:1;min-width:0}
+.me b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me small{color:var(--muted)}
+.ghost{background:none;color:var(--muted);padding:8px 10px;border-radius:10px}
+.ghost:hover{color:var(--text)}
 
-        body {
-            background: #111;
-        }
+/* Add contact */
+.add{display:flex;gap:8px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.add input{margin:0;padding:11px 12px;font-size:.95rem}
+.add .id{flex:1.1}.add .nm{flex:1}
+.add button{padding:0 16px;border-radius:12px;background:var(--panel);color:var(--accent);font-weight:700;border:1px solid var(--line)}
 
-        #root {
-            width: 100%;
-            height: 100vh;
-            height: 100dvh;
-            min-height: 0;
-            overflow: hidden;
-        }
-
-        /* PC Responsive */
-        @media screen and (min-width: 1024px) {
-            #root {
-                width: 100%;
-                height: 100vh;
-                height: 100dvh;
-            }
-        }
-
-        /* Tablet Responsive */
-        @media screen and (min-width: 600px) and (max-width: 1023px) {
-            #root {
-                width: 100%;
-                height: 100vh;
-                height: 100dvh;
-            }
-        }
-
-        /* Mobile Responsive */
-        @media screen and (max-width: 599px) {
-            #root {
-                width: 100%;
-                height: 100vh;
-                height: 100dvh;
-            }
-        }
-
-        /* Mobile Landscape */
-        @media screen and (max-height: 500px) and (orientation: landscape) {
-            #root {
-                width: 100%;
-                height: 100vh;
-                height: 100dvh;
-            }
-        }
-    </style>
+/* Contacts */
+#list{flex:1;overflow-y:auto;padding:6px 0}
+.row{display:flex;align-items:center;gap:12px;padding:12px 18px}
+.row:hover{background:rgba(255,255,255,.03)}
+.row .info{flex:1;min-width:0}
+.row .info b{display:block}
+.row .info small{color:var(--muted)}
+.icon-btn{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.icon-btn.voice{background:var(--accent);color:var(--accent-ink)}
+.icon-btn.video{background:var(--video)}
+.icon-btn.del{background:none;color:var(--muted);width:32px}
+.icon-btn svg{width:20px;height:20px;fill:currentColor}
+.empty{padding:48px 28px;text-align:center;color:var(--muted);line-height:1.6}
+.status{padding:10px 18px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:6px}
+.dot.on{background:var(--accent)}
+</style>
 </head>
-
 <body>
+<div class="app">
 
-    <div id="root"></div>
+  <!-- Login -->
+  <section id="login" class="screen active">
+    <h1>Dak</h1>
+    <p>Nijer ID ar naam dao. Ei ID diye onnora tomake call korte parbe.</p>
+    <div><label for="uid">Tomar ID (phone number ba unique ID)</label>
+    <input id="uid" inputmode="text" autocomplete="off" placeholder="01770086174"></div>
+    <div><label for="uname">Tomar naam</label>
+    <input id="uname" autocomplete="off" placeholder="Soniya"></div>
+    <div class="err" id="loginErr"></div>
+    <button class="primary" id="loginBtn">Start</button>
+  </section>
 
-    <script src="https://unpkg.com/@zegocloud/zego-uikit-prebuilt/zego-uikit-prebuilt.js"></script>
+  <!-- Home -->
+  <section id="home" class="screen">
+    <header>
+      <div class="avatar" id="meAvatar"></div>
+      <div class="me"><b id="meName"></b><small id="meId"></small></div>
+      <button class="ghost" id="logout">Log out</button>
+    </header>
+    <div class="add">
+      <input class="id" id="cId" placeholder="Friend-er ID" autocomplete="off">
+      <input class="nm" id="cName" placeholder="Naam" autocomplete="off">
+      <button id="addBtn">Add</button>
+    </div>
+    <div id="list"></div>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusTxt">Connecting…</span></div>
+  </section>
+</div>
 
-    <script>
-    window.onload = function () {
-        function getUrlParams(url) {
-            let urlStr = url.split('?')[1];
-            const urlSearchParams = new URLSearchParams(urlStr);
-            const result = Object.fromEntries(urlSearchParams.entries());
-            return result;
-        }
+<script src="https://unpkg.com/@zegocloud/zego-uikit-prebuilt@2.18.5/zego-uikit-prebuilt.js"></script>
+<script src="https://unpkg.com/zego-zim-web@2.29.0/index.js"></script>
+<script>
+// ====== CONFIG ======
+// Zego console theke AppID ar ServerSecret ekhane boshao.
+// NOTE: ServerSecret browser-e rakha shudhu testing-er jonno. Production-e token server banao.
+const APP_ID = 1028051248;               // <-- tomar AppID (number)
+const SERVER_SECRET = "32fd714309770a9d4f3a5b00725c2ddd";       // <-- tomar ServerSecret
 
-        // Generate a Token by calling a method.
-        // @param 1: appID
-        // @param 2: serverSecret
-        // @param 3: Room ID
-        // @param 4: User ID
-        // @param 5: Username
+// ====== Helpers ======
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const colors = ["#e4572e","#17bebb","#ffc914","#76b041","#a06cd5","#ef476f","#3d8bff"];
+const colorFor = s => colors[[...s].reduce((a,c)=>a+c.charCodeAt(0),0) % colors.length];
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const initial = n => (n.trim()[0] || "?").toUpperCase();
 
-        localStorage.setItem("RoomID","Rahman_01770086174");
+const phoneSvg = '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>';
+const videoSvg = '<svg viewBox="0 0 24 24"><path d="M15 8v8H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h10zm1 2.5 5-3v9l-5-3z"/></svg>';
+const trashSvg = '<svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9z"/></svg>';
 
-        const getsRoomID = localStorage.getItem("RoomID");
-        const roomID = "Rahman_01770086174";
+let zp = null;
+let user = store.get("user", null);
+let contacts = store.get("contacts", []);
 
-        if(getsRoomID == roomID){
-            const userID = Math.floor(Math.random() * 10000) + "";
-            const userName = "Miss Soniya" + userID;
-            const appID = 832777443;
-            const serverSecret = "d861c973e054b90b33c48343c80efcb1";
-            const kitToken = ZegoUIKitPrebuilt.generateKitTokenForTest(appID, serverSecret, roomID, userID, userName);
+// ====== Zego ======
+function startZego(){
+  if(!APP_ID || !SERVER_SECRET){
+    setStatus("32fd714309770a9d4f3a5b00725c2ddd", false);
+    return;
+  }
+  if(typeof ZegoUIKitPrebuilt === "undefined" || typeof ZIM === "undefined"){
+    setStatus("Zego script load hoy nai. Internet check koro.", false);
+    return;
+  }
+  try{
+    const token = ZegoUIKitPrebuilt.generateKitTokenForTest(APP_ID, SERVER_SECRET, null, user.id, user.name);
+    zp = ZegoUIKitPrebuilt.create(token);
+    zp.addPlugins({ ZIM });
+    zp.setCallInvitationConfig({
+      enableNotifyWhenAppRunningInBackgroundOrQuit: false,
+      ringtoneConfig: {}
+    });
+    setStatus("( App Create by ) Freelancer Abdur Rahman", true);
+  }catch(e){
+    console.error(e);
+    setStatus("Connect hoy nai: " + (e.message || e), false);
+  }
+}
 
-            const zp = ZegoUIKitPrebuilt.create(kitToken);
+function setStatus(t, on){
+  $("statusTxt").textContent = t;
+  $("dot").classList.toggle("on", !!on);
+}
 
-            zp.joinRoom({
-                container: document.querySelector("#root"),
-                sharedLinks: [{
-                    name: 'Personal link',
-                    url: window.location.protocol + '//' + window.location.host  + window.location.pathname + '?roomID=' + roomID,
-                }],
-                scenario: {
-                    mode: ZegoUIKitPrebuilt.VideoConference,
-                },
-
-                turnOnMicrophoneWhenJoining: true,
-                turnOnCameraWhenJoining: true,
-                showMyCameraToggleButton: true,
-                showMyMicrophoneToggleButton: true,
-                showAudioVideoSettingsButton: true,
-                showScreenSharingButton: true,
-                showTextChat: true,
-                showUserList: true,
-                maxUsers: 2,
-                layout: "Auto",
-                showLayoutButton: false,
-
-            });
-
-        }else{
-            localStorage.setItem("RoomID","Empty");
-            console.log("No id");
-        }
-
+function call(c, type){
+  if(!zp){ setStatus(1028051248, false); return; }
+  zp.sendCallInvitation({
+    callees: [{ userID: c.id, userName: c.name }],
+    callType: type === "video" ? ZegoUIKitPrebuilt.InvitationTypeVideoCall : ZegoUIKitPrebuilt.InvitationTypeVoiceCall,
+    timeout: 60
+  }).then(res => {
+    if(res.errorInvitees && res.errorInvitees.length){
+      alert(c.name + " ekhon online nei. Se app khulle abar call koro.");
     }
-    </script>
+  }).catch(err => {
+    console.error(err);
+    alert("Call kora gelo na: " + (err.message || err));
+  });
+}
 
+// ====== UI ======
+function render(){
+  const list = $("list");
+  if(!contacts.length){
+    list.innerHTML = '<div class="empty">Kono contact nei.<br>Upore friend-er ID ar naam diye Add koro, tarpor call koro.</div>';
+    return;
+  }
+  list.innerHTML = contacts.map((c,i)=>`
+    <div class="row">
+      <div class="avatar" style="background:${colorFor(c.id)}">${esc(initial(c.name))}</div>
+      <div class="info"><b>${esc(c.name)}</b><small>${esc(c.id)}</small></div>
+      <button class="icon-btn voice" data-act="voice" data-i="${i}" aria-label="Voice call ${esc(c.name)}">${phoneSvg}</button>
+      <button class="icon-btn video" data-act="video" data-i="${i}" aria-label="Video call ${esc(c.name)}">${videoSvg}</button>
+      <button class="icon-btn del" data-act="del" data-i="${i}" aria-label="Delete ${esc(c.name)}">${trashSvg}</button>
+    </div>`).join("");
+}
+
+function show(id){
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id));
+}
+
+function enterHome(){
+  $("meAvatar").textContent = initial(user.name);
+  $("meAvatar").style.background = colorFor(user.id);
+  $("meName").textContent = user.name;
+  $("meId").textContent = "ID: " + user.id;
+  render();
+  show("home");
+  startZego();
+}
+
+$("loginBtn").onclick = () => {
+  const id = $("uid").value.trim().replace(/[^\w]/g, "");
+  const name = $("uname").value.trim();
+  if(!id || !name){ $("loginErr").textContent = "ID ar naam duto-i lagbe."; return; }
+  user = { id, name };
+  store.set("user", user);
+  enterHome();
+};
+
+$("logout").onclick = () => {
+  try{ zp && zp.destroy && zp.destroy(); }catch(e){}
+  zp = null; user = null;
+  store.set("user", null);
+  show("login");
+};
+
+$("addBtn").onclick = () => {
+  const id = $("cId").value.trim().replace(/[^\w]/g, "");
+  const name = $("cName").value.trim() || id;
+  if(!id || id === user.id) return;
+  if(contacts.some(c => c.id === id)) return;
+  contacts.push({ id, name });
+  store.set("contacts", contacts);
+  $("cId").value = ""; $("cName").value = "";
+  render();
+};
+
+$("list").onclick = e => {
+  const b = e.target.closest("button"); if(!b) return;
+  const c = contacts[+b.dataset.i]; if(!c) return;
+  if(b.dataset.act === "del"){
+    contacts.splice(+b.dataset.i, 1);
+    store.set("contacts", contacts);
+    render();
+  } else call(c, b.dataset.act);
+};
+
+if(user) enterHome();
+</script>
 </body>
 </html>

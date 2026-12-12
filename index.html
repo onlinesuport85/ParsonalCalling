@@ -117,6 +117,53 @@ const phoneSvg = '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.
 const videoSvg = '<svg viewBox="0 0 24 24"><path d="M15 8v8H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h10zm1 2.5 5-3v9l-5-3z"/></svg>';
 const trashSvg = '<svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9z"/></svg>';
 
+
+// ====== Ringtones (Web Audio, kono file lage na) ======
+const Ring = (() => {
+  let ctx = null, timer = null, mode = null, stopTimer = null;
+  const unlock = () => {
+    try{
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if(ctx.state === "suspended") ctx.resume();
+    }catch(e){}
+  };
+  function beep(freqs, start, dur, vol){
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, start);
+    g.gain.linearRampToValueAtTime(vol, start + 0.02);
+    g.gain.setValueAtTime(vol, start + dur - 0.03);
+    g.gain.linearRampToValueAtTime(0, start + dur);
+    g.connect(ctx.destination);
+    freqs.forEach(f => { const o = ctx.createOscillator(); o.type = "sine"; o.frequency.value = f; o.connect(g); o.start(start); o.stop(start + dur + .05); });
+  }
+  // incoming: dhrut double-ring (phone ringtone), outgoing: lomba ringback "tuuu ... tuuu"
+  const patterns = {
+    incoming: { every: 2.6, play: t => { beep([880,660],t,.25,.25); beep([880,660],t+.35,.25,.25); beep([880,660],t+.9,.25,.25); beep([880,660],t+1.25,.25,.25); } },
+    outgoing: { every: 4, play: t => beep([440,480],t,2,.18) }
+  };
+  function stop(){
+    clearInterval(timer); clearTimeout(stopTimer); timer = stopTimer = null; mode = null;
+    try{ if(navigator.vibrate) navigator.vibrate(0); }catch(e){}
+  }
+  function start(m){
+    if(mode === m) return;
+    stop(); unlock(); if(!ctx) return;
+    mode = m;
+    const p = patterns[m];
+    const tick = () => { if(ctx.state === "suspended") ctx.resume(); p.play(ctx.currentTime + .05);
+      if(m === "incoming" && navigator.vibrate) navigator.vibrate([400,200,400]); };
+    tick(); timer = setInterval(tick, p.every * 1000);
+    stopTimer = setTimeout(stop, 65000); // call timeout-er por auto stop
+    if(m === "incoming"){
+      // screen-e tap korle (Accept/Decline ba silence) ringtone thame jabe
+      setTimeout(() => document.addEventListener("pointerdown", stop, { once: true, capture: true }), 400);
+    }
+  }
+  return { unlock, start, stop };
+})();
+// Browser audio chalu korte kono ekta tap lage
+["pointerdown","keydown"].forEach(ev => document.addEventListener(ev, () => Ring.unlock(), { passive: true }));
+
 let zp = null;
 let user = store.get("user", null);
 let contacts = store.get("contacts", []);
@@ -137,7 +184,18 @@ function startZego(){
     zp.addPlugins({ ZIM });
     zp.setCallInvitationConfig({
       enableNotifyWhenAppRunningInBackgroundOrQuit: false,
-      ringtoneConfig: {}
+      // Incoming call: ringtone bajao
+      onIncomingCallReceived: () => Ring.start("incoming"),
+      onIncomingCallCanceled: () => Ring.stop(),
+      onIncomingCallTimeout: () => Ring.stop(),
+      // Outgoing call: ringback bajao
+      onWaitingPageWhenSending: () => Ring.start("outgoing"),
+      onOutgoingCallRejected: () => Ring.stop(),
+      onOutgoingCallDeclined: () => Ring.stop(),
+      onOutgoingCallTimeout: () => Ring.stop(),
+      onCallInvitationEnded: () => Ring.stop(),
+      // Call receive/accept hoye room-e dhukle ringtone bondho
+      onSetRoomConfigBeforeJoining: () => { Ring.stop(); return {}; }
     });
     setStatus("( App Create by ) Freelancer Abdur Rahman", true);
   }catch(e){
@@ -235,7 +293,7 @@ $("list").onclick = e => {
   } else call(c, b.dataset.act);
 };
 
-if(user) enterHome();
+if(user){ $("uid").value = user.id; $("uname").value = user.name; $("loginBtn").textContent = "Continue as " + user.name; }
 </script>
 </body>
 </html>
